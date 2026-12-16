@@ -1,46 +1,37 @@
-import { guildRepository, GuildMemberEntity } from '../repositories/guildRepository';
+import { guildRepository } from '../repositories/guildRepository';
 import { nexonClient } from '../clients/nexon/nexonClient';
 
-export interface RegisterMemberResult
+export interface SetupGuildResult
 {
   success: boolean;
   message: string;
-  member?: GuildMemberEntity;
 }
 
 export class GuildService
 {
-  public async registerDiscordUser(
-    discordUserId: string,
-    characterName: string
-  ): Promise<RegisterMemberResult>
+  // 디스코드 서버에 메이플 길드 연동 등록
+  public async setupGuild(
+    discordGuildId: string,
+    guildName: string,
+    worldName = '챌린저스'
+  ): Promise<SetupGuildResult>
   {
-    // 1. 넥슨 API를 통한 캐릭터 식별자(OCID) 조회
-    const ocid = await nexonClient.getCharacterOcid(characterName);
-    if (!ocid)
+    // 1. 넥슨 API를 통한 길드 식별자(OGID) 조회
+    const oguildId = await nexonClient.getGuildOgid(guildName, worldName);
+    if (!oguildId)
     {
       return {
         success: false,
-        message: `'${characterName}' 캐릭터를 메이플스토리에서 찾을 수 없거나 넥슨 API 점검 중입니다.`
+        message: `'${worldName}' 월드의 '${guildName}' 길드를 찾을 수 없거나 넥슨 API 점검 중입니다.`
       };
     }
 
-    // 2. 길드원 DB 업서트
-    await guildRepository.upsertMember(
-      characterName,
-      ocid,
-      discordUserId,
-      null,
-      1,
-      '길드원'
-    );
-
-    const savedMember = await guildRepository.findMemberByName(characterName);
+    // 2. 디스코드 서버 설정에 길드 ID 매핑 저장
+    await guildRepository.upsertDiscordGuildSetting(discordGuildId, oguildId);
 
     return {
       success: true,
-      message: `${characterName} 캐릭터가 디스코드 계정과 성공적으로 연동되었습니다.`,
-      member: savedMember ?? undefined
+      message: `'${worldName}' 월드의 '${guildName}' 길드가 이 디스코드 서버의 관리 대상으로 지정되었습니다.`
     };
   }
 }

@@ -7,54 +7,82 @@ CREATE DATABASE IF NOT EXISTS maple_guild
 
 USE maple_guild;
 
--- 1. 봇 전역 설정 테이블 (알림 채널, 공지 채널, 관리자 역할 등)
-CREATE TABLE IF NOT EXISTS bot_settings (
-    setting_key VARCHAR(64) PRIMARY KEY,
-    setting_value TEXT NOT NULL,
-    description VARCHAR(255) NULL,
-    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
--- 2. 길드 기본 정보 테이블 (챌린저스 월드 및 길드 식별)
-CREATE TABLE IF NOT EXISTS guild_info (
-    guild_id VARCHAR(64) PRIMARY KEY,
-    world_name VARCHAR(32) NOT NULL DEFAULT '챌린저스',
+-- 1. 메이플 길드 기본 정보 테이블
+CREATE TABLE IF NOT EXISTS maple_guilds (
+    oguild_id VARCHAR(64) PRIMARY KEY,
     guild_name VARCHAR(32) NOT NULL,
+    world_name VARCHAR(32) NOT NULL DEFAULT '챌린저스',
     guild_master_name VARCHAR(32) NOT NULL,
-    guild_level INT UNSIGNED NOT NULL DEFAULT 1,
     member_count INT UNSIGNED NOT NULL DEFAULT 0,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+    last_updated_date TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    INDEX idx_guild_name_world (guild_name, world_name)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- 3. 길드원 테이블 (캐릭터 정보, 디스코드 계정 매핑, OCID 캐싱)
-CREATE TABLE IF NOT EXISTS guild_members (
-    character_name VARCHAR(32) PRIMARY KEY,
-    ocid VARCHAR(128) NULL,
-    discord_user_id VARCHAR(32) NULL,
+-- 2. 디스코드 서버별 설정 테이블
+CREATE TABLE IF NOT EXISTS discord_guilds (
+    guild_id VARCHAR(32) PRIMARY KEY, -- 디스코드 서버 ID
+    oguild_id VARCHAR(64) NULL, -- OpenAPI 길드 ID
+    broadcast_channel_id VARCHAR(32) NULL, -- 선데이 메이플, 공식 공지 채널 ID
+    guild_manage_channel_id VARCHAR(32) NULL, -- 길드 관리(가입/탈퇴/닉변) 알림 채널 ID
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    FOREIGN KEY (oguild_id) REFERENCES maple_guilds(oguild_id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 3. 메이플 캐릭터 마스터 테이블
+CREATE TABLE IF NOT EXISTS maple_characters (
+    ocid VARCHAR(128) PRIMARY KEY, -- OpenAPI 캐릭터 ID
+    character_nickname VARCHAR(32) NOT NULL,
+    level INT UNSIGNED NOT NULL DEFAULT 1,
     character_class VARCHAR(32) NULL,
-    character_level INT UNSIGNED NOT NULL DEFAULT 1,
-    guild_role VARCHAR(32) NOT NULL DEFAULT '길드원',
-    is_active BOOLEAN NOT NULL DEFAULT TRUE,
-    joined_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    INDEX idx_ocid (ocid),
-    INDEX idx_discord_user_id (discord_user_id),
-    INDEX idx_is_active (is_active)
+    last_updated_date TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    INDEX idx_nickname (character_nickname)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- 4. 주간 활동 기록 테이블 (지하 수로, 플래그 레이스, 출석 등)
-CREATE TABLE IF NOT EXISTS weekly_records (
+-- 4. 메이플 캐릭터 일자별 경험치 히스토리 테이블 (1NF 정규화)
+CREATE TABLE IF NOT EXISTS maple_character_exp_history (
+    ocid VARCHAR(128) NOT NULL,
+    recorded_date DATE NOT NULL, -- 기준 일자 (YYYY-MM-DD, KST)
+    level INT UNSIGNED NOT NULL,
+    exp BIGINT UNSIGNED NOT NULL DEFAULT 0,
+    exp_rate DECIMAL(6, 3) NOT NULL DEFAULT 0.000, -- 경험치 퍼센트 (예: 45.123%)
+    is_confirmed BOOLEAN NOT NULL DEFAULT FALSE, -- 익일 02시 이후 조회된 최종 확정 데이터 여부
+    last_updated_date TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (ocid, recorded_date),
+    FOREIGN KEY (ocid) REFERENCES maple_characters(ocid) ON DELETE CASCADE,
+    INDEX idx_recorded_date (recorded_date)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 5. 길드원 소속 매핑 테이블
+CREATE TABLE IF NOT EXISTS maple_guild_members (
+    oguild_id VARCHAR(64) NOT NULL,
+    ocid VARCHAR(128) NOT NULL,
+    joined_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (oguild_id, ocid),
+    FOREIGN KEY (oguild_id) REFERENCES maple_guilds(oguild_id) ON DELETE CASCADE,
+    FOREIGN KEY (ocid) REFERENCES maple_characters(ocid) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 6. 공지사항 및 썬데이 메이플 발송 이력 테이블 (중복 알림 방지)
+CREATE TABLE IF NOT EXISTS maple_notice_logs (
+    notice_id BIGINT PRIMARY KEY, -- 넥슨 공지/이벤트 고유 notice_id
+    notice_type VARCHAR(32) NOT NULL, -- 'notice'(공지사항) / 'event'(이벤트/썬데이메이플)
+    title VARCHAR(255) NOT NULL,
+    url VARCHAR(512) NOT NULL,
+    published_at DATETIME NOT NULL,
+    sent_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_type_published (notice_type, published_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 7. 길드원 변동 히스토리 테이블 (가입 / 탈퇴 / 닉네임 변경 이력)
+CREATE TABLE IF NOT EXISTS maple_guild_member_logs (
     id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-    character_name VARCHAR(32) NOT NULL,
-    week_start_date DATE NOT NULL, -- 해당 주차 KST 월요일 기준 날짜 (YYYY-MM-DD)
-    culvert_score INT UNSIGNED NOT NULL DEFAULT 0, -- 수로 점수
-    flag_score INT UNSIGNED NOT NULL DEFAULT 0, -- 플래그 점수
-    is_participated BOOLEAN GENERATED ALWAYS AS (culvert_score > 0 OR flag_score > 0) STORED,
-    memo VARCHAR(255) NULL,
+    oguild_id VARCHAR(64) NOT NULL,
+    ocid VARCHAR(128) NOT NULL,
+    event_type ENUM('JOIN', 'LEAVE', 'RENAME') NOT NULL,
+    before_value VARCHAR(64) NULL, -- 이전 닉네임 등
+    after_value VARCHAR(64) NULL,  -- 변경된 닉네임 등
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    UNIQUE KEY uk_char_week (character_name, week_start_date),
-    FOREIGN KEY (character_name) REFERENCES guild_members(character_name) ON DELETE CASCADE,
-    INDEX idx_week_start_date (week_start_date)
+    FOREIGN KEY (oguild_id) REFERENCES maple_guilds(oguild_id) ON DELETE CASCADE,
+    FOREIGN KEY (ocid) REFERENCES maple_characters(ocid) ON DELETE CASCADE,
+    INDEX idx_oguild_created (oguild_id, created_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
