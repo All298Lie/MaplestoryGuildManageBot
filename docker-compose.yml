@@ -1,0 +1,55 @@
+services:
+  mariadb:
+    image: mariadb:11.4
+    container_name: maple_guild_db
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-rootpassword}
+      MYSQL_DATABASE: ${DB_DATABASE:-maple_guild}
+      MYSQL_USER: ${DB_USER:-maple_user}
+      MYSQL_PASSWORD: ${DB_PASSWORD:-maplepassword}
+      TZ: Asia/Seoul
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --default-time-zone=+09:00
+    ports:
+      - "${DB_PORT:-3306}:3306"
+    volumes:
+      - mariadb_data:/var/lib/mysql
+      - ./sql/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    networks:
+      - maple_net
+
+  bot:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: maple_guild_bot
+    restart: unless-stopped
+    depends_on:
+      mariadb:
+        condition: service_healthy
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      NODE_ENV: production
+      TZ: Asia/Seoul
+      DB_HOST: mariadb
+    networks:
+      - maple_net
+
+networks:
+  maple_net:
+    driver: bridge
+
+volumes:
+  mariadb_data:
+    driver: local
