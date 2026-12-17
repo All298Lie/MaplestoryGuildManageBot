@@ -4,8 +4,55 @@ import { nexonClient } from '../../clients/nexon/nexonClient';
 import { noticeRepository } from '../../repositories/noticeRepository';
 import { guildRepository } from '../../repositories/guildRepository';
 
+export type NoticeChannelAction = 'REGISTERED' | 'UNREGISTERED' | 'CHANGED';
+
+export interface ToggleNoticeChannelResult
+{
+  action: NoticeChannelAction;
+  channelId: string;
+  previousChannelId?: string;
+}
+
 export class NoticeService
 {
+  // 공지 채널 지정 토글 및 변경 로직
+  public async toggleNoticeChannel(
+    discordGuildId: string,
+    targetChannelId: string
+  ): Promise<ToggleNoticeChannelResult>
+  {
+    const setting = await guildRepository.findDiscordGuildSetting(discordGuildId);
+    const currentChannelId = setting?.broadcast_channel_id;
+
+    // Case 1: 이미 해당 채널로 지정되어 있는 경우 -> 지정 해제 (null)
+    if (currentChannelId === targetChannelId)
+    {
+      await guildRepository.updateBroadcastChannel(discordGuildId, null);
+      return {
+        action: 'UNREGISTERED',
+        channelId: targetChannelId
+      };
+    }
+
+    // Case 2: 기존에 다른 채널이 지정되어 있던 경우 -> 새 채널로 변경
+    if (currentChannelId)
+    {
+      await guildRepository.updateBroadcastChannel(discordGuildId, targetChannelId);
+      return {
+        action: 'CHANGED',
+        channelId: targetChannelId,
+        previousChannelId: currentChannelId
+      };
+    }
+
+    // Case 3: 지정된 채널이 없던 경우 -> 신규 지정
+    await guildRepository.updateBroadcastChannel(discordGuildId, targetChannelId);
+    return {
+      action: 'REGISTERED',
+      channelId: targetChannelId
+    };
+  }
+
   // 신규 공지사항 확인 및 디스코드 채널 전송
   public async checkAndBroadcastNewNotices(client: Client): Promise<void>
   {

@@ -77,6 +77,22 @@ export class GuildRepository
     ]);
   }
 
+  // 디스코드 서버의 공지 채널(broadcast_channel_id) 지정 또는 해제(null)
+  public async updateBroadcastChannel(
+    discordGuildId: string,
+    broadcastChannelId: string | null
+  ): Promise<void>
+  {
+    const sql = `
+      INSERT INTO discord_guilds (guild_id, broadcast_channel_id)
+      VALUES (?, ?)
+      ON DUPLICATE KEY UPDATE
+        broadcast_channel_id = VALUES(broadcast_channel_id),
+        updated_at = CURRENT_TIMESTAMP
+    `;
+    await executeQuery<ResultSetHeader>(sql, [discordGuildId, broadcastChannelId]);
+  }
+
   // 메이플 길드 기본 정보 저장 또는 갱신
   public async upsertMapleGuild(
     oguildId: string,
