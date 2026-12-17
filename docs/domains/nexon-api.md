@@ -11,9 +11,10 @@ Nexon Open API를 활용하여 메이플스토리(특히 챌린저스 월드) �
   - 캐릭터 기본 정보: `/character/basic?ocid={ocid}&date={YYYY-MM-DD}` (date 생략 시 실시간/최근 데이터)
   - 길드 식별자 조회 (OGID): `/guild/id?guild_name={name}&world_name=챌린저스`
   - 길드 기본 정보: `/guild/basic?ogid={ogid}&date={YYYY-MM-DD}`
-  - 메이플 공지사항 목록: `/notice`
+  - 메이플 공지사항 목록: `/notice` (파라미터 없음, `notice: [{ title, url, notice_id, date }]`)
   - 메이플 이벤트(썬데이메이플) 목록: `/notice-event`
-  - 공지/이벤트 상세 조회: `/notice/detail?notice_id={id}`, `/notice-event/detail?notice_id={id}`
+  - 공지사항 상세 조회: `/notice/detail?notice_id={notice_id}` (`{ title, url, contents, date }`)
+  - 이벤트 상세 조회: `/notice-event/detail?notice_id={id}`
 
 ## 3. 데이터 갱신 기준 및 시간 정책 (중요)
 1. **당일 실시간 데이터**:

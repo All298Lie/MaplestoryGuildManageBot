@@ -47,7 +47,7 @@ client.once('ready', async (c) =>
   }
 
   // 스케줄러 구동
-  SchedulerManager.init();
+  SchedulerManager.init(c);
 
   // 봇 상태 메시지 설정
   c.user.setPresence({

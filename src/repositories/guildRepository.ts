@@ -39,6 +39,18 @@ export class GuildRepository
     return rows[0] ?? null;
   }
 
+  // 공지 알림이 설정된 모든 디스코드 채널 ID 목록 조회
+  public async getAllBroadcastChannelIds(): Promise<string[]>
+  {
+    const sql = `
+      SELECT DISTINCT broadcast_channel_id 
+      FROM discord_guilds 
+      WHERE broadcast_channel_id IS NOT NULL AND broadcast_channel_id != ''
+    `;
+    const rows = await executeQuery<(RowDataPacket & { broadcast_channel_id: string })[]>(sql);
+    return rows.map((r) => r.broadcast_channel_id);
+  }
+
   // 디스코드 서버 설정 등록 또는 갱신
   public async upsertDiscordGuildSetting(
     discordGuildId: string,
