@@ -86,3 +86,10 @@ CREATE TABLE IF NOT EXISTS maple_guild_member_logs (
     FOREIGN KEY (ocid) REFERENCES maple_characters(ocid) ON DELETE CASCADE,
     INDEX idx_oguild_created (oguild_id, created_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 8. 대한민국 공휴일 캐싱 테이블 (Hudy API 연동, 연 1회 갱신)
+CREATE TABLE IF NOT EXISTS korean_holidays (
+    holiday_date DATE PRIMARY KEY, -- 기준 일자 ('YYYY-MM-DD')
+    holiday_name VARCHAR(64) NOT NULL, -- '성탄절', '어린이날 대체공휴일' 등
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

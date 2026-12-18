@@ -3,15 +3,15 @@
 ## 1. 기술 스택 요약
 - Runtime: Node.js (TypeScript) / Discord.js v14
 - Database: MariaDB 11.4 (Docker 컨테이너 연동, 정규화 스키마)
-- External API: Nexon Open API (MapleStory)
+- External API: Nexon Open API (MapleStory), Hudy Holiday Open API (대한민국 공휴일)
 
 ## 2. 디렉터리 구조
 - `src/commands/` : 슬래시 커맨드 정의 및 입력 파싱
 - `src/interactions/` : 버튼, 셀렉트 메뉴, 모달 핸들러
-- `src/services/` : 길드 변동 감지, 경험치 통계, 공지 알리미 비즈니스 로직
+- `src/services/` : 길드 변동 감지, 경험치 통계, 공지/썬데이 메이플 알리미 비즈니스 로직
 - `src/repositories/` : MariaDB 정규화 테이블 데이터 접근 계층
 - `src/clients/` : Nexon Open API 전용 엔드포인트 요청 및 JSON 파싱 클라이언트
-- `src/schedulers/` : 매 시간 정시 인원 점검, 02시 경험치 확정, 5분 주기 공지 폴링 크론잡
+- `src/schedulers/` : 매 시간 정시 인원 점검, 02시 경험치 확정, 5분 주기 공지 폴링, 썬데이 메이플 스마트 폴링 크론잡
 - `docs/domains/` : 도메인별 상세 규칙 및 제약사항 문서
 - `sql/` : MariaDB 초기화 스키마 (`init.sql`)
 - `logs/` : 일자별 Nexon Open API 에러 로그 파일 저장 디렉터리 (`nexon-error-YYYY-MM-DD.log`)

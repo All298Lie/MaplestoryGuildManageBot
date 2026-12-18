@@ -12,6 +12,9 @@ export interface EnvConfig
   nexon: {
     apiKey: string;
   };
+  hudy: {
+    apiKey: string;
+  };
   database: {
     host: string;
     port: number;
@@ -29,6 +32,7 @@ export function loadEnv(): EnvConfig
   const clientId = process.env.DISCORD_CLIENT_ID ?? '';
   const guildId = process.env.DISCORD_GUILD_ID;
   const nexonApiKey = process.env.NEXON_API_KEY ?? '';
+  const hudyApiKey = process.env.HUDY_API_KEY ?? '';
 
   const dbHost = process.env.DB_HOST ?? 'localhost';
   const dbPort = Number.parseInt(process.env.DB_PORT ?? '3306', 10);
@@ -47,6 +51,9 @@ export function loadEnv(): EnvConfig
     },
     nexon: {
       apiKey: nexonApiKey
+    },
+    hudy: {
+      apiKey: hudyApiKey
     },
     database: {
       host: dbHost,

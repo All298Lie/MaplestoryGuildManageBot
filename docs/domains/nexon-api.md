@@ -48,3 +48,16 @@ Nexon Open API를 활용하여 메이플스토리(챌린저스1~4 및 일반 월
 - **보안 수칙**:
   - `x-nxopen-api-key` 등 인증 헤더는 로그 파일에 절대 출력하지 않음.
   - `logs/` 디렉터리는 `.gitignore` 및 `.dockerignore`에 등록되어 Git 저장소에 커밋되지 않음.
+
+## 6. 썬데이 메이플 이벤트 조회 및 이미지 파싱 정책
+- **이벤트 목록 조회 (`/notice-event`)**:
+  - 응답 배열에서 `item.title.includes('썬데이 메이플')` 조건을 검사하여 대상 `notice_id` 추출.
+- **이벤트 상세 조회 (`/notice-event/detail?notice_id={id}`)**:
+  - `url` (공식 홈페이지 링크) 및 `contents` (HTML 본문) 수신.
+- **HTML 이미지 파싱**:
+  - 썬데이 메이플 공지는 혜택 안내 배너 이미지가 핵심이므로, 정규식 `/<img[^>]+src=["'](https?:\/\/[^"']+)["']/i`를 통해 대표 이미지 URL을 정밀 추출.
+- **디스코드 임베드 구성**:
+  - `embed.setTitle(`🎁 [썬데이 메이플] ${title}`)`
+  - `embed.setURL(url)`: 클릭 시 공식 공지 페이지로 이동
+  - `embed.setImage(imageUrl)`: 파싱된 배너 이미지를 임베드 메인 이미지로 렌더링
+  - `embed.setColor(0xF58220)`: 메이플 시그니처 오렌지 테마 적용

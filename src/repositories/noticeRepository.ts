@@ -52,6 +52,21 @@ export class NoticeRepository
       publishedAt
     ]);
   }
+
+  // 이번 주(startOfWeekDateStr 기준) 동안 썬데이 메이플 이벤트 발송 이력이 있는지 확인
+  public async hasSundayMapleNoticeThisWeek(startOfWeekDateStr: string): Promise<boolean>
+  {
+    const sql = `
+      SELECT 1 
+      FROM maple_notice_logs 
+      WHERE notice_type = 'event' 
+        AND REPLACE(title, ' ', '') LIKE '%썬데이메이플%'
+        AND published_at >= ?
+      LIMIT 1
+    `;
+    const rows = await executeQuery<RowDataPacket[]>(sql, [startOfWeekDateStr]);
+    return rows.length > 0;
+  }
 }
 
 export const noticeRepository = new NoticeRepository();

@@ -72,6 +72,32 @@ export interface NexonNoticeDetailResponse
   date: string;
 }
 
+export interface NexonEventListItem
+{
+  title: string;
+  url: string;
+  notice_id: number;
+  date: string;
+  date_event_start?: string;
+  date_event_end?: string;
+}
+
+export interface NexonEventListResponse
+{
+  notice_event?: NexonEventListItem[];
+  notice?: NexonEventListItem[];
+}
+
+export interface NexonEventDetailResponse
+{
+  title: string;
+  url: string;
+  contents: string;
+  date: string;
+  date_event_start?: string;
+  date_event_end?: string;
+}
+
 export class NexonClient
 {
   private readonly client: AxiosInstance;
@@ -223,6 +249,38 @@ export class NexonClient
     catch (error)
     {
       console.error(`[NexonClient] 공지사항 상세 조회 실패 (ID: ${noticeId}):`, error);
+      return null;
+    }
+  }
+
+  // 메이플 진행 중인 이벤트 공지 목록 조회 (/notice-event)
+  public async getEventList(): Promise<NexonEventListItem[]>
+  {
+    try
+    {
+      const response = await this.client.get<NexonEventListResponse>('notice-event');
+      return response.data.notice_event ?? response.data.notice ?? [];
+    }
+    catch (error)
+    {
+      console.error('[NexonClient] 이벤트 공지 목록 조회 실패:', error);
+      return [];
+    }
+  }
+
+  // 메이플 이벤트 공지 상세 조회 (/notice-event/detail)
+  public async getEventDetail(noticeId: number): Promise<NexonEventDetailResponse | null>
+  {
+    try
+    {
+      const response = await this.client.get<NexonEventDetailResponse>('notice-event/detail', {
+        params: { notice_id: noticeId }
+      });
+      return response.data;
+    }
+    catch (error)
+    {
+      console.error(`[NexonClient] 이벤트 상세 조회 실패 (ID: ${noticeId}):`, error);
       return null;
     }
   }
