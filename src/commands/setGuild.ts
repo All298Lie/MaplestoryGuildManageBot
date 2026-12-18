@@ -22,10 +22,13 @@ export const setGuildCommand: Command = {
     .addStringOption((option) =>
       option
         .setName('월드명')
-        .setDescription('해당 길드가 위치한 월드 이름 (기본값: 챌린저스)')
+        .setDescription('해당 길드가 위치한 월드 이름 (기본값: 챌린저스1)')
         .setRequired(false)
         .addChoices(
-          { name: '챌린저스', value: '챌린저스' },
+          { name: '챌린저스1', value: '챌린저스1' },
+          { name: '챌린저스2', value: '챌린저스2' },
+          { name: '챌린저스3', value: '챌린저스3' },
+          { name: '챌린저스4', value: '챌린저스4' },
           { name: '스카니아', value: '스카니아' },
           { name: '루나', value: '루나' },
           { name: '엘리시움', value: '엘리시움' },
@@ -37,8 +40,7 @@ export const setGuildCommand: Command = {
           { name: '이노시스', value: '이노시스' },
           { name: '유니온', value: '유니온' },
           { name: '아케인', value: '아케인' },
-          { name: '노바', value: '노바' },
-          { name: '에스텔라', value: '에스텔라' }
+          { name: '노바', value: '노바' }
         )
     ),
 
@@ -68,7 +70,7 @@ export const setGuildCommand: Command = {
     }
 
     const guildName = interaction.options.getString('길드명', true).trim();
-    const worldName = interaction.options.getString('월드명')?.trim() ?? '챌린저스';
+    const worldName = interaction.options.getString('월드명')?.trim() ?? '챌린저스1';
 
     // 3. 길드 등록 및 초기 길드원 동기화 서비스 호출
     const result = await guildService.setupAndSyncGuild(

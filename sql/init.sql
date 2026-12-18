@@ -11,7 +11,7 @@ USE maple_guild;
 CREATE TABLE IF NOT EXISTS maple_guilds (
     oguild_id VARCHAR(64) PRIMARY KEY,
     guild_name VARCHAR(32) NOT NULL,
-    world_name VARCHAR(32) NOT NULL DEFAULT '챌린저스',
+    world_name VARCHAR(32) NOT NULL DEFAULT '챌린저스1',
     guild_master_name VARCHAR(32) NOT NULL,
     member_count INT UNSIGNED NOT NULL DEFAULT 0,
     last_updated_date TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,

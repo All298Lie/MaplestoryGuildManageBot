@@ -96,7 +96,7 @@ export class GuildService
   public async setupAndSyncGuild(
     discordGuildId: string,
     guildName: string,
-    worldName = '챌린저스'
+    worldName = '챌린저스1'
   ): Promise<SetupGuildResult>
   {
     // 1. 넥슨 API를 통한 길드 식별자(OGID) 조회

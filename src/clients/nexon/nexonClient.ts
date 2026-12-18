@@ -132,7 +132,7 @@ export class NexonClient
     }
   }
 
-  public async getGuildOgid(guildName: string, worldName = '챌린저스'): Promise<string | null>
+  public async getGuildOgid(guildName: string, worldName = '챌린저스1'): Promise<string | null>
   {
     try
     {
