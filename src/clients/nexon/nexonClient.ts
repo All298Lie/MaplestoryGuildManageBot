@@ -1,5 +1,6 @@
 import axios, { AxiosInstance, AxiosError } from 'axios';
 import { env } from '../../config/env';
+import { NexonLogger } from './nexonLogger';
 
 export interface NexonCharacterIdResponse
 {
@@ -111,6 +112,13 @@ export class NexonClient
             console.warn('[NexonClient] 400 Bad Request - 유효하지 않은 요청 데이터');
           }
         }
+
+        // 파일에 에러 로그 비동기 기록 (logs/nexon-error-YYYY-MM-DD.log)
+        NexonLogger.logError(error).catch((logErr) =>
+        {
+          console.error('[NexonClient] 에러 로깅 실패:', logErr);
+        });
+
         return Promise.reject(error);
       }
     );

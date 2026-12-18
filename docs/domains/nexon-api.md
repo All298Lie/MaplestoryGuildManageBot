@@ -1,7 +1,7 @@
 # Nexon Open API 도메인 규칙 및 제약사항
 
 ## 1. 개요
-Nexon Open API를 활용하여 메이플스토리(특히 챌린저스 월드) 캐릭터 정보, 길드 정보, 공지사항 및 이벤트를 조회/동기화합니다.
+Nexon Open API를 활용하여 메이플스토리(챌린저스1~4 및 일반 월드) 캐릭터 정보, 길드 정보, 공지사항 및 이벤트를 조회/동기화합니다.
 
 ## 2. API 엔드포인트 및 정책
 - **Base URL**: `https://open.api.nexon.com/maplestory/v1/`
@@ -32,3 +32,19 @@ Nexon Open API를 활용하여 메이플스토리(특히 챌린저스 월드) �
    - 넥슨 오픈 API 호출 제한을 초과하지 않도록 큐잉 및 지수 백오프(Exponential Backoff)를 적용합니다.
 3. **목요일 정기점검 대응 (503 / 400)**:
    - 점검 중이거나 데이터 미갱신 시 사용자 친화적인 점검 안내 메시지를 반환합니다.
+
+## 5. 에러 파일 로깅 정책 (A안: 일자별 단일 로그)
+- **저장 위치**: 프로젝트 루트 `logs/nexon-error-YYYY-MM-DD.log` (KST 날짜 기준)
+- **동작 방식**: 
+  - Axios 응답 인터셉터에서 HTTP 실패(4xx, 5xx) 또는 네트워크 타임아웃 감지 시 비동기로 파일에 Append 기록.
+  - 디렉터리가 없을 경우 자동 생성(`fs.mkdir(..., { recursive: true })`).
+- **기록 항목**:
+  - 일시 (`[YYYY-MM-DD HH:mm:ss KST]`)
+  - 요청 메서드 및 URL 엔드포인트
+  - 요청 파라미터 (Params)
+  - HTTP 상태 코드 (Status & StatusText)
+  - 에러 메시지 (Error Message)
+  - 넥슨 에러 응답 바디 (Response Data, 예: 에러 코드 및 넥슨 안내 문구)
+- **보안 수칙**:
+  - `x-nxopen-api-key` 등 인증 헤더는 로그 파일에 절대 출력하지 않음.
+  - `logs/` 디렉터리는 `.gitignore` 및 `.dockerignore`에 등록되어 Git 저장소에 커밋되지 않음.
