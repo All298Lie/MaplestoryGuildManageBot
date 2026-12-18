@@ -184,7 +184,11 @@ export class SundayMapleService
       }
 
       // 6. DB에 발송 이력 기록하여 이번 주 중복 발송 영구 차단
-      const publishedAt = detail?.date ?? targetDate ?? dayjs().format('YYYY-MM-DD HH:mm:ss');
+      const rawDate = detail?.date ?? targetDate;
+      const publishedAt = dayjs(rawDate).isValid()
+        ? dayjs(rawDate).tz('Asia/Seoul').format('YYYY-MM-DD HH:mm:ss')
+        : dayjs().tz('Asia/Seoul').format('YYYY-MM-DD HH:mm:ss');
+
       await noticeRepository.saveNoticeLog(
         targetNoticeId,
         'event',

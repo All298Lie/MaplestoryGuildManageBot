@@ -1,5 +1,11 @@
 import { RowDataPacket, ResultSetHeader } from 'mysql2/promise';
+import dayjs from 'dayjs';
+import utc from 'dayjs/plugin/utc';
+import timezone from 'dayjs/plugin/timezone';
 import { executeQuery } from '../database/connection';
+
+dayjs.extend(utc);
+dayjs.extend(timezone);
 
 export interface MapleNoticeLogEntity extends RowDataPacket
 {
@@ -36,6 +42,11 @@ export class NoticeRepository
     publishedAt: string | Date
   ): Promise<void>
   {
+    // MariaDB DATETIME 형식('YYYY-MM-DD HH:mm:ss')으로 안전하게 변환
+    const formattedPublishedAt = dayjs(publishedAt).isValid()
+      ? dayjs(publishedAt).tz('Asia/Seoul').format('YYYY-MM-DD HH:mm:ss')
+      : dayjs().tz('Asia/Seoul').format('YYYY-MM-DD HH:mm:ss');
+
     const sql = `
       INSERT INTO maple_notice_logs (
         notice_id, notice_type, title, url, published_at
@@ -49,7 +60,7 @@ export class NoticeRepository
       noticeType,
       title,
       url,
-      publishedAt
+      formattedPublishedAt
     ]);
   }
 
