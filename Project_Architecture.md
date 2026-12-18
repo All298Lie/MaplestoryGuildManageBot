@@ -20,7 +20,7 @@
 | 기능 / 도메인 | 핵심 코드 경로 | 필독 도메인 문서 |
 | :--- | :--- | :--- |
 | Nexon API 연동, 파싱 및 에러 파일 로깅 | `src/clients/nexon/*` | `docs/domains/nexon-api.md` |
-| 길드원 상태 변경(가입/탈퇴/닉변) & 경험치 히스토리 | `src/services/guildService.ts`, `src/repositories/guildRepository.ts` | `docs/domains/guild-management.md` |
+| 길드원 상태 변경(가입/탈퇴/닉변) & 경험치 히스토리 | `src/services/guildService.ts`, `src/repositories/guildRepository.ts`, `src/commands/characterExp.ts` | `docs/domains/guild-management.md` |
 | 공지사항 및 썬데이 메이플 알리미 | `src/services/notice/*`, `src/schedulers/*` | `docs/domains/database-scheduler.md` |
 | 디스코드 커맨드 및 채널 설정 | `src/commands/*`, `src/interactions/*` | `docs/domains/discord-commands.md` |
 | DB 스키마 및 정기 스케줄 | `src/schedulers/*`, `sql/init.sql` | `docs/domains/database-scheduler.md` |

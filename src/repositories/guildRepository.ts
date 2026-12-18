@@ -323,6 +323,45 @@ export class GuildRepository
     `;
     await executeQuery<ResultSetHeader>(sql, [newNickname, ocid]);
   }
+
+  // 특정 캐릭터의 일자별 경험치 히스토리 범위 조회
+  public async getCharacterExpHistoryRange(
+    ocid: string,
+    startDate: string,
+    endDate: string
+  ): Promise<(RowDataPacket & {
+    ocid: string;
+    recorded_date: string;
+    level: number;
+    exp: number;
+    exp_rate: number;
+    is_confirmed: number;
+  })[]>
+  {
+    const sql = `
+      SELECT 
+        ocid,
+        DATE_FORMAT(recorded_date, '%Y-%m-%d') as recorded_date,
+        level,
+        exp,
+        exp_rate,
+        is_confirmed
+      FROM maple_character_exp_history
+      WHERE ocid = ? 
+        AND recorded_date BETWEEN ? AND ?
+      ORDER BY recorded_date ASC
+    `;
+    return executeQuery<
+      (RowDataPacket & {
+        ocid: string;
+        recorded_date: string;
+        level: number;
+        exp: number;
+        exp_rate: number;
+        is_confirmed: number;
+      })[]
+    >(sql, [ocid, startDate, endDate]);
+  }
 }
 
 export const guildRepository = new GuildRepository();

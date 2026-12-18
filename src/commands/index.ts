@@ -5,13 +5,15 @@ import { setNoticeChannelCommand } from './setNoticeChannel';
 import { setGuildCommand } from './setGuild';
 import { setGuildManageChannelCommand } from './setGuildManageChannel';
 import { refreshGuildCommand } from './refreshGuild';
+import { characterExpCommand } from './characterExp';
 
 export const commands: Command[] = [
   pingCommand,
   setNoticeChannelCommand,
   setGuildCommand,
   setGuildManageChannelCommand,
-  refreshGuildCommand
+  refreshGuildCommand,
+  characterExpCommand
 ];
 
 export const commandCollection = new Collection<string, Command>();

@@ -18,6 +18,31 @@ export interface GuildMemberChangeReport
   left: { ocid: string; nickname: string }[];
 }
 
+export interface DailyExpGrowth
+{
+  date: string;
+  displayDate: string;
+  level: number;
+  expRate: number;
+  gainedRate: number | null;
+  levelDiff: number;
+  isCreatedDay?: boolean;
+  notExisted?: boolean;
+}
+
+export interface CharacterExpReport
+{
+  characterName: string;
+  worldName: string;
+  characterClass: string;
+  currentLevel: number;
+  currentExpRate: number;
+  characterImage: string;
+  dailyGrowths: DailyExpGrowth[];
+  totalGainedRate: number;
+  averageGainedRate: number;
+}
+
 export interface GuildSyncResult
 {
   totalCount: number;
@@ -535,6 +560,219 @@ export class GuildService
     }
 
     return embed;
+  }
+
+  // 캐릭터 최근 7일간 경험치 히스토리 및 일일 성장량 산출
+  public async getCharacterExpReport(nickname: string): Promise<CharacterExpReport | null>
+  {
+    // 1. 캐릭터 OCID 조회
+    const ocid = await nexonClient.getCharacterOcid(nickname);
+    if (!ocid)
+    {
+      return null;
+    }
+
+    // 2. 최신(오늘) 캐릭터 기본 정보 조회
+    const latestChar = await nexonClient.getCharacterBasic(ocid);
+    if (!latestChar)
+    {
+      return null;
+    }
+
+    const nowKst = dayjs().tz('Asia/Seoul');
+    const isAfter2Am = nowKst.hour() >= 2;
+
+    // D-7부터 D-0(오늘)까지 8개 날짜 생성 (인덱스 0이 D-7, 인덱스 7이 오늘)
+    const targetDates: string[] = [];
+    for (let i = 7; i >= 0; i--)
+    {
+      targetDates.push(nowKst.subtract(i, 'day').format('YYYY-MM-DD'));
+    }
+
+    const startDate = targetDates[0]!;
+    const endDate = targetDates[7]!;
+
+    const latestExpRate = Number.parseFloat((latestChar.character_exp_rate ?? '0').replace('%', '')) || 0;
+
+    // 캐릭터 마스터 테이블 및 당일 경험치 히스토리 저장 (실시간 데이터이므로 is_confirmed = false)
+    await guildRepository.upsertCharacter(
+      ocid,
+      latestChar.character_name,
+      latestChar.character_level,
+      latestChar.character_class
+    );
+    await guildRepository.upsertCharacterExpHistory(
+      ocid,
+      endDate,
+      latestChar.character_level,
+      latestChar.character_exp,
+      latestExpRate,
+      false
+    );
+
+    // 3. 기존 DB 캐시 일괄 조회
+    const cachedRows = await guildRepository.getCharacterExpHistoryRange(ocid, startDate, endDate);
+    const historyMap = new Map<string, { level: number; expRate: number; isConfirmed: boolean }>();
+
+    for (const row of cachedRows)
+    {
+      historyMap.set(row.recorded_date, {
+        level: row.level,
+        expRate: Number(row.exp_rate),
+        isConfirmed: Boolean(row.is_confirmed)
+      });
+    }
+
+    // 오늘 데이터는 최신 API 데이터로 세팅
+    historyMap.set(endDate, {
+      level: latestChar.character_level,
+      expRate: latestExpRate,
+      isConfirmed: false
+    });
+
+    // 4. 과거 날짜들(D-7 ~ D-1) 중 미확정 데이터 또는 누락 데이터 API 보정
+    for (let i = 0; i < 7; i++)
+    {
+      const dateStr = targetDates[i]!;
+      const isYesterday = (i === 6);
+      const cached = historyMap.get(dateStr);
+
+      // API 호출이 필요한 조건:
+      // 1) DB에 데이터가 없는 경우
+      // 2) 어제(D-1)인데 02시 이후이고 아직 isConfirmed = false인 경우 (최종 확정 갱신 필요)
+      const needFetch = !cached || (isYesterday && isAfter2Am && !cached.isConfirmed);
+
+      if (needFetch)
+      {
+        try
+        {
+          const pastChar = await nexonClient.getCharacterBasic(ocid, dateStr);
+          if (pastChar)
+          {
+            const rate = Number.parseFloat((pastChar.character_exp_rate ?? '0').replace('%', '')) || 0;
+            const isConfirmed = isYesterday ? isAfter2Am : true;
+
+            await guildRepository.upsertCharacterExpHistory(
+              ocid,
+              dateStr,
+              pastChar.character_level,
+              pastChar.character_exp,
+              rate,
+              isConfirmed
+            );
+
+            historyMap.set(dateStr, {
+              level: pastChar.character_level,
+              expRate: rate,
+              isConfirmed
+            });
+          }
+        }
+        catch (fetchErr)
+        {
+          // 해당 일자에 캐릭터가 생성되지 않았거나 미존재하는 경우 무시 (null 상태 유지)
+        }
+      }
+    }
+
+    // 5. 최근 7일(오늘 ~ D-6) 일일 성장량 및 레벨업 반영 계산
+    const dailyGrowths: DailyExpGrowth[] = [];
+    let totalGained = 0;
+    let validDaysCount = 0;
+
+    for (let i = 1; i <= 7; i++)
+    {
+      const currDate = targetDates[i]!;
+      const prevDate = targetDates[i - 1]!;
+      const curr = historyMap.get(currDate);
+      const prev = historyMap.get(prevDate);
+
+      const daysAgo = 7 - i;
+      const m = dayjs(currDate).format('MM/DD');
+      let label = `${m} (${daysAgo}일전)`;
+      if (daysAgo === 0)
+      {
+        label = `${m} (오늘)`;
+      }
+      else if (daysAgo === 1)
+      {
+        label = `${m} (어제)`;
+      }
+
+      if (!curr)
+      {
+        // 해당 일자에 캐릭터 데이터가 없음 (캐릭터 미존재)
+        dailyGrowths.push({
+          date: currDate,
+          displayDate: label,
+          level: 0,
+          expRate: 0,
+          gainedRate: null,
+          levelDiff: 0,
+          notExisted: true
+        });
+        continue;
+      }
+
+      if (!prev)
+      {
+        // 이전 일자에 데이터가 없음 (캐릭터 생성일 등)
+        dailyGrowths.push({
+          date: currDate,
+          displayDate: label,
+          level: curr.level,
+          expRate: curr.expRate,
+          gainedRate: null,
+          levelDiff: 0,
+          isCreatedDay: true
+        });
+        continue;
+      }
+
+      // 레벨업 차이를 반영한 획득 비율 계산 공식: (levelDiff * 100) + currExpRate - prevExpRate
+      const levelDiff = curr.level - prev.level;
+      let gained = 0;
+
+      if (levelDiff === 0)
+      {
+        gained = curr.expRate - prev.expRate;
+      }
+      else if (levelDiff > 0)
+      {
+        gained = (levelDiff * 100) + curr.expRate - prev.expRate;
+      }
+
+      if (gained < 0)
+      {
+        gained = 0;
+      }
+
+      totalGained += gained;
+      validDaysCount++;
+
+      dailyGrowths.push({
+        date: currDate,
+        displayDate: label,
+        level: curr.level,
+        expRate: curr.expRate,
+        gainedRate: gained,
+        levelDiff
+      });
+    }
+
+    const averageGained = validDaysCount > 0 ? totalGained / validDaysCount : 0;
+
+    return {
+      characterName: latestChar.character_name,
+      worldName: latestChar.world_name,
+      characterClass: latestChar.character_class ?? '미확인',
+      currentLevel: latestChar.character_level,
+      currentExpRate: latestExpRate,
+      characterImage: latestChar.character_image,
+      dailyGrowths,
+      totalGainedRate: totalGained,
+      averageGainedRate: averageGained
+    };
   }
 }
 

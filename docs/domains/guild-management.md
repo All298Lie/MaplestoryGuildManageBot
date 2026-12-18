@@ -48,5 +48,15 @@
    - 검출된 모든 변동 내역(가입/탈퇴/닉변)을 해당 길드가 연결된 디스코드 서버의 `guild_manage_channel_id`로 자동 전송
 
 ## 4. 경험치 히스토리 추적
-- 매일 `maple_character_exp_history`에 일자별 경험치를 단일 Row로 기록합니다.
-- 최근 7일간의 경험치 추이를 조회할 때 이전 일자와의 차이(경험치 획득량)를 산출하여 디스코드 임베드로 시각화합니다.
+- **1NF 정규화 테이블 구조**: `maple_character_exp_history`에 `(ocid, recorded_date)` 복합 PK로 일자별 레벨, 경험치, 경험치율(%), 확정 여부(`is_confirmed`)를 단일 Row로 기록합니다.
+- **성장량 계산 공식 (버닝 이벤트 레벨업 완벽 대응)**:
+  - 이전 일자와 동일 레벨: `gainedRate = curr.exp_rate - prev.exp_rate`
+  - 레벨업 발생: `gainedRate = (levelDiff * 100) + curr.exp_rate - prev.exp_rate` (1레벨당 +100% 가산 후 차이 계산)
+  - 뱃지 표기: 1레벨업 시 `(🆙 +1 Lv)`, 2레벨 이상 버닝 급성장 시 `(🔥 +N Lv)`
+- **오전 02:00 확정 시점 정책**:
+  - 넥슨 오픈 API의 전일 데이터는 익일 오전 02:00 이후에 최종 확정됩니다.
+  - 어제(D-1) 일자 데이터는 02:00 이후 조회 시 `is_confirmed = FALSE`인 경우 넥슨 API를 호출하여 최종 확정 데이터로 갱신하고 `is_confirmed = TRUE`로 마킹합니다.
+- **과거 데이터 미존재 시 예외 처리**:
+  - 과거 날짜(D-1 ~ D-6)에 캐릭터가 아직 생성되지 않아 넥슨 API 응답이 없거나 null인 경우, 에러 없이 `• MM/DD (N일전) : -` 형태로 깔끔하게 결측 처리합니다.
+- **캐릭터 아바타 썸네일**:
+  - 넥슨 `/character/basic`의 `character_image` (투명 배경 PNG)를 디스코드 임베드 썸네일로 렌더링합니다.
