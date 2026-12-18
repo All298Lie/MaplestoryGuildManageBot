@@ -70,10 +70,13 @@ export class SundayMapleService
   {
     try
     {
+      console.log('[SundayMapleService] 썬데이 메이플 공지 확인 시작...');
+
       // 1. 주간 DB 가드: 이번 주에 이미 발송했다면 즉시 차단 (추가 API 호출 0건)
       const alreadyBroadcasted = await this.isSundayMapleBroadcastedThisWeek();
       if (alreadyBroadcasted)
       {
+        console.log('[SundayMapleService] 이번 주 썬데이 메이플 공지가 이미 발송 완료되었습니다. (스킵)');
         return;
       }
 
@@ -81,76 +84,114 @@ export class SundayMapleService
       const todayStr = nowKst.format('YYYY-MM-DD');
       const expectedDateStr = await this.calculateExpectedNoticeDate();
 
+      console.log(`[SundayMapleService] 현재 일자(KST): ${todayStr}, 이번 주 발송 예정일: ${expectedDateStr}`);
+
       // 오늘이 발송 예정일 이전이라면 아직 공지 시점이 아니므로 리턴
       if (todayStr < expectedDateStr)
       {
+        console.log(`[SundayMapleService] 아직 이번 주 발송 예정일(${expectedDateStr}) 이전입니다. (스킵)`);
         return;
       }
 
-      // 2. 넥슨 진행 중인 이벤트 목록 조회
+      // 2. 넥슨 진행 중인 이벤트 목록 조회 (/notice-event)
       const eventList = await nexonClient.getEventList();
-      if (eventList.length === 0)
-      {
-        return;
-      }
+      console.log(`[SundayMapleService] 넥슨 진행 중인 이벤트 목록 ${eventList.length}건 수신`);
 
-      // 3. '썬데이 메이플' 타이틀 필터링 (공백 제거 후 매칭)
-      const sundayEvent = eventList.find((event) =>
+      // 3. '썬데이 메이플' 타이틀 필터링 (공백 제거 후 썬데이/선데이 모두 검사)
+      let targetNoticeId: number | null = null;
+      let targetTitle = '';
+      let targetUrl = '';
+      let targetDate = '';
+
+      const matchedEvent = eventList.find((event) =>
       {
-        const normalizedTitle = event.title.replace(/\s+/g, '');
-        return normalizedTitle.includes('썬데이메이플');
+        const normalized = event.title.replace(/\s+/g, '');
+        return normalized.includes('썬데이메이플') || normalized.includes('선데이메이플');
       });
 
-      if (!sundayEvent)
+      if (matchedEvent)
       {
-        return; // 아직 공지가 등록되지 않음 (다음 폴링 대기)
+        targetNoticeId = matchedEvent.notice_id;
+        targetTitle = matchedEvent.title;
+        targetUrl = matchedEvent.url;
+        targetDate = matchedEvent.date;
+      }
+      else
+      {
+        // 3-2. 이벤트 목록에 아직 안 떴을 경우 일반 공지 목록(/notice) 교차 검사 폴백
+        console.log('[SundayMapleService] 이벤트 목록에 썬데이 메이플이 없어 일반 공지 목록(/notice)을 교차 확인합니다...');
+        const noticeList = await nexonClient.getNoticeList();
+        const matchedNotice = noticeList.find((notice) =>
+        {
+          const normalized = notice.title.replace(/\s+/g, '');
+          return normalized.includes('썬데이메이플') || normalized.includes('선데이메이플');
+        });
+
+        if (matchedNotice)
+        {
+          targetNoticeId = matchedNotice.notice_id;
+          targetTitle = matchedNotice.title;
+          targetUrl = matchedNotice.url;
+          targetDate = matchedNotice.date;
+        }
       }
 
-      console.log(`[SundayMapleService] 썬데이 메이플 공지 감지! (ID: ${sundayEvent.notice_id}, Title: ${sundayEvent.title})`);
+      if (!targetNoticeId)
+      {
+        console.log('[SundayMapleService] 현재 넥슨 공지/이벤트 목록에서 "썬데이 메이플" 공지를 찾을 수 없습니다. (다음 폴링 시 재확인)');
+        return;
+      }
 
-      // 4. 이벤트 상세 내용 조회 및 이미지 URL 파싱
-      const detail = await nexonClient.getEventDetail(sundayEvent.notice_id);
+      console.log(`[SundayMapleService] 썬데이 메이플 공지 감지 성공! (ID: ${targetNoticeId}, Title: ${targetTitle})`);
+
+      // 4. 공지 전송 대상 디스코드 채널 목록 조회
+      const targetChannelIds = await guildRepository.getAllBroadcastChannelIds();
+      if (targetChannelIds.length === 0)
+      {
+        console.warn(
+          '[SundayMapleService] ⚠️ 썬데이 메이플 공지가 감지되었으나, 수신할 디스코드 공지 채널이 없습니다. 먼저 /공지채널지정 명령어로 채널을 지정해 주세요. (채널 등록 대기를 위해 발송 보류)'
+        );
+        return;
+      }
+
+      // 5. 이벤트 상세 내용 조회 및 이미지 URL 파싱
+      const detail = await nexonClient.getEventDetail(targetNoticeId) ?? await nexonClient.getNoticeDetail(targetNoticeId);
       const imageUrl = this.extractImageUrlFromContents(detail?.contents);
 
-      // 5. 공지 전송 대상 디스코드 채널 목록 조회
-      const targetChannelIds = await guildRepository.getAllBroadcastChannelIds();
-      if (targetChannelIds.length > 0)
-      {
-        const embed = this.createSundayMapleEmbed(
-          sundayEvent.title,
-          detail?.url ?? sundayEvent.url,
-          imageUrl,
-          detail?.date ?? sundayEvent.date
-        );
+      const embed = this.createSundayMapleEmbed(
+        targetTitle,
+        detail?.url ?? targetUrl,
+        imageUrl,
+        detail?.date ?? targetDate
+      );
 
-        for (const channelId of targetChannelIds)
+      for (const channelId of targetChannelIds)
+      {
+        try
         {
-          try
+          const channel = await client.channels.fetch(channelId);
+          if (channel && channel.isTextBased() && 'send' in channel)
           {
-            const channel = await client.channels.fetch(channelId);
-            if (channel && channel.isTextBased() && 'send' in channel)
-            {
-              await channel.send({ embeds: [embed] });
-            }
+            await channel.send({ embeds: [embed] });
           }
-          catch (sendError)
-          {
-            console.error(`[SundayMapleService] 디스코드 전송 실패 (채널 ID: ${channelId}):`, sendError);
-          }
+        }
+        catch (sendError)
+        {
+          console.error(`[SundayMapleService] 디스코드 전송 실패 (채널 ID: ${channelId}):`, sendError);
         }
       }
 
       // 6. DB에 발송 이력 기록하여 이번 주 중복 발송 영구 차단
-      const publishedAt = detail?.date ?? sundayEvent.date ?? dayjs().format('YYYY-MM-DD HH:mm:ss');
+      const publishedAt = detail?.date ?? targetDate ?? dayjs().format('YYYY-MM-DD HH:mm:ss');
       await noticeRepository.saveNoticeLog(
-        sundayEvent.notice_id,
+        targetNoticeId,
         'event',
-        sundayEvent.title,
-        detail?.url ?? sundayEvent.url,
+        targetTitle,
+        detail?.url ?? targetUrl,
         publishedAt
       );
 
-      console.log(`[SundayMapleService] 썬데이 메이플 공지 발송 및 DB 기록 완료 (${sundayEvent.title})`);
+      console.log(`[SundayMapleService] 총 ${targetChannelIds.length}개 채널로 썬데이 메이플 공지 발송 및 DB 기록 완료 (${targetTitle})`);
     }
     catch (error)
     {
