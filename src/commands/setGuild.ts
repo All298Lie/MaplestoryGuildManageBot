@@ -81,7 +81,7 @@ export const setGuildCommand: Command = {
 
     const embed = new EmbedBuilder()
       .setTimestamp()
-      .setFooter({ text: '메이플스토리 길드 관리 봇' });
+      .setFooter({ text: '메이플스토리 길드 관리 봇 • Data based on NEXON Open API' });
 
     if (!result.success || !result.guildInfo)
     {

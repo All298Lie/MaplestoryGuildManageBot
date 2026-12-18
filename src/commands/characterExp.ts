@@ -49,7 +49,7 @@ export const characterExpCommand: Command = {
       )
       .setColor(0x00B4D8)
       .setTimestamp()
-      .setFooter({ text: '메이플스토리 길드 관리 봇 • Nexon Open API (KST 기준)' });
+      .setFooter({ text: '메이플스토리 길드 관리 봇 • Data based on NEXON Open API' });
 
     // 캐릭터 아바타 투명 배경 PNG를 썸네일로 배치
     if (report.characterImage)

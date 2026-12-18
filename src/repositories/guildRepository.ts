@@ -362,6 +362,26 @@ export class GuildRepository
       })[]
     >(sql, [ocid, startDate, endDate]);
   }
+
+  // 30일 초과 과거 경험치 히스토리 데이터 삭제 (넥슨 30일 TTL 정책 준수)
+  public async deleteOldExpHistory(cutoffDate: string): Promise<number>
+  {
+    const sql = 'DELETE FROM maple_character_exp_history WHERE recorded_date < ?';
+    const result = await executeQuery<ResultSetHeader>(sql, [cutoffDate]);
+    return result.affectedRows;
+  }
+
+  // 어떤 길드에도 소속되어 있지 않고 30일 이상 경과한 유령 캐릭터 데이터 영구 파기 (넥슨 30일 TTL 정책 준수)
+  public async deleteOrphanCharacters(cutoffTimestamp: string): Promise<number>
+  {
+    const sql = `
+      DELETE FROM maple_characters 
+      WHERE ocid NOT IN (SELECT ocid FROM maple_guild_members)
+        AND last_updated_date < ?
+    `;
+    const result = await executeQuery<ResultSetHeader>(sql, [cutoffTimestamp]);
+    return result.affectedRows;
+  }
 }
 
 export const guildRepository = new GuildRepository();

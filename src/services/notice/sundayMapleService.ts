@@ -230,7 +230,7 @@ export class SundayMapleService
       .setTitle(`🎁 [썬데이 메이플] ${title}`)
       .setURL(url)
       .setColor(0xF58220) // 메이플 시그니처 오렌지
-      .setFooter({ text: '메이플스토리 공식 이벤트 • Nexon Open API' });
+      .setFooter({ text: '메이플스토리 공식 이벤트 • Data based on NEXON Open API' });
 
     const publishedDate = dayjs(dateStr);
     if (publishedDate.isValid())

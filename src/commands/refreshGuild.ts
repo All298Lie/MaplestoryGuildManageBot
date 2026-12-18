@@ -89,7 +89,7 @@ export const refreshGuildCommand: Command = {
         .setTitle(`🔔 [길드원 변동] ${mapleGuild.guild_name} (${mapleGuild.world_name})`)
         .setColor(0x9B59B6)
         .setTimestamp()
-        .setFooter({ text: '메이플스토리 길드 관리 봇 • 관리자 수동 갱신' });
+        .setFooter({ text: '메이플스토리 길드 관리 봇 • Data based on NEXON Open API' });
 
       if (changeReport.joined.length > 0)
       {

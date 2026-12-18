@@ -146,7 +146,7 @@ export class NoticeService
       .setTitle(`📢 [공지] ${title}`)
       .setURL(url)
       .setColor(0xF58220) // 메이플스토리 시그니처 오렌지
-      .setFooter({ text: '메이플스토리 공식 공지사항 • Nexon Open API' });
+      .setFooter({ text: '메이플스토리 공식 공지사항 • Data based on NEXON Open API' });
 
     const publishedDate = dayjs(dateStr);
     if (publishedDate.isValid())

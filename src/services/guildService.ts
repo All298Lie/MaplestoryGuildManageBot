@@ -521,7 +521,7 @@ export class GuildService
       .setTitle(`🔔 [길드원 변동] ${report.guildName} (${report.worldName})`)
       .setColor(embedColor)
       .setTimestamp()
-      .setFooter({ text: '메이플스토리 길드 관리 봇 • 정시 인원 점검' });
+      .setFooter({ text: '메이플스토리 길드 관리 봇 • Data based on NEXON Open API' });
 
     if (report.joined.length > 0)
     {
@@ -773,6 +773,85 @@ export class GuildService
       totalGainedRate: totalGained,
       averageGainedRate: averageGained
     };
+  }
+
+  // 30일 초과 만료 데이터(경험치 기록, 무소속 캐릭터) 정리 (넥슨 30일 TTL 정책 준수)
+  public async purgeExpiredNexonData(): Promise<{ deletedExpCount: number; deletedCharCount: number }>
+  {
+    try
+    {
+      const cutoffDay = dayjs().tz('Asia/Seoul').subtract(30, 'day');
+      const cutoffDate = cutoffDay.format('YYYY-MM-DD');
+      const cutoffTimestamp = cutoffDay.format('YYYY-MM-DD HH:mm:ss');
+
+      const deletedExpCount = await guildRepository.deleteOldExpHistory(cutoffDate);
+      const deletedCharCount = await guildRepository.deleteOrphanCharacters(cutoffTimestamp);
+
+      console.log(
+        `[GuildService] [30일 데이터 보존 정책] 만료 데이터 정리 완료 (30일 초과 경험치: ${deletedExpCount}건, 30일 초과 무소속 캐릭터: ${deletedCharCount}건 삭제)`
+      );
+
+      return { deletedExpCount, deletedCharCount };
+    }
+    catch (error)
+    {
+      console.error('[GuildService] 만료 데이터 정리 중 오류 발생:', error);
+      throw error;
+    }
+  }
+
+  // 등록된 모든 메이플 길드원 전체 재동기화 (주 1회 최신화, 넥슨 30일 갱신 의무 준수)
+  public async resyncAllTrackedGuildMembers(): Promise<void>
+  {
+    try
+    {
+      const trackedGuilds = await guildRepository.getAllTrackedGuilds();
+      if (trackedGuilds.length === 0)
+      {
+        console.log('[GuildService] [주간 동기화] 등록된 추적 길드가 없습니다.');
+        return;
+      }
+
+      console.log(`[GuildService] [주간 동기화] 총 ${trackedGuilds.length}개 길드 정기 재동기화 시작`);
+
+      for (const guild of trackedGuilds)
+      {
+        try
+        {
+          const guildBasic = await nexonClient.getGuildBasic(guild.oguild_id);
+          if (!guildBasic || !guildBasic.guild_member)
+          {
+            console.warn(`[GuildService] [주간 동기화] 길드 정보 조회 실패: ${guild.guild_name}`);
+            continue;
+          }
+
+          // 길드 기본 정보 최신화
+          await guildRepository.upsertMapleGuild(
+            guild.oguild_id,
+            guildBasic.guild_name,
+            guildBasic.world_name,
+            guildBasic.guild_master_name,
+            guildBasic.guild_member_count
+          );
+
+          // 소속 길드원 전체 상세 정보 및 당일 경험치 최신화
+          const syncResult = await this.syncGuildMembers(guild.oguild_id, guildBasic.guild_member);
+          console.log(
+            `[GuildService] [주간 동기화] '${guild.guild_name}' 동기화 완료 (성공: ${syncResult.syncedCount}, 실패: ${syncResult.failedCount})`
+          );
+        }
+        catch (guildErr)
+        {
+          console.error(`[GuildService] [주간 동기화] 길드 '${guild.guild_name}' 동기화 중 오류:`, guildErr);
+        }
+      }
+
+      console.log('[GuildService] [주간 동기화] 모든 길드 정기 재동기화 완료');
+    }
+    catch (error)
+    {
+      console.error('[GuildService] 주간 길드원 정기 재동기화 중 오류 발생:', error);
+    }
   }
 }
 

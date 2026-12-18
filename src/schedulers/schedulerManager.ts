@@ -29,6 +29,12 @@ export class SchedulerManager
         console.error('[Scheduler] 봇 초기 구동 시 썬데이 메이플 확인 실패:', err);
       });
 
+    // 1-3. 30일 초과 만료 데이터 정리 확인 (1회)
+    guildService.purgeExpiredNexonData().catch((err) =>
+    {
+      console.error('[Scheduler] 봇 초기 구동 시 만료 데이터 정리 실패:', err);
+    });
+
     // 2. 5분 주기: 메이플 공식 공지사항 폴링 및 디스코드 채널 알림
     cron.schedule(
       '*/5 * * * *',
@@ -108,12 +114,26 @@ export class SchedulerManager
       }
     );
 
-    // 6. 매주 월요일 00:05 KST: 주간 데이터 리셋 및 정산 (샘플)
+    // 6. 매주 월요일 00:05 KST: 주간 정산 및 길드원 전체 정기 재동기화 (넥슨 30일 갱신 의무 준수)
     cron.schedule(
       '5 0 * * 1',
       async () =>
       {
-        console.log('[Scheduler] [월요일 00:05 KST] 주간 정산 및 초기화 스케줄 실행');
+        console.log('[Scheduler] [월요일 00:05 KST] 주간 정산 및 길드원 전체 정기 재동기화 스케줄 실행');
+        await guildService.resyncAllTrackedGuildMembers();
+      },
+      {
+        timezone: 'Asia/Seoul'
+      }
+    );
+
+    // 7. 매일 04:00 KST: 넥슨 API 30일 보존 정책 준수 만료 데이터 정리 (Purge Cron)
+    cron.schedule(
+      '0 4 * * *',
+      async () =>
+      {
+        console.log('[Scheduler] [매일 04:00 KST] 30일 초과 만료 데이터 정리 스케줄 실행');
+        await guildService.purgeExpiredNexonData();
       },
       {
         timezone: 'Asia/Seoul'
