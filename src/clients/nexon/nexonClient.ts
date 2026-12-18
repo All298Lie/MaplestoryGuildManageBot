@@ -8,7 +8,46 @@ export interface NexonCharacterIdResponse
 
 export interface NexonGuildIdResponse
 {
-  ogid: string;
+  oguild_id?: string;
+  ogid?: string;
+}
+
+export interface NexonGuildNoblesseSkill
+{
+  skill_name: string;
+  skill_description: string;
+  skill_level: number;
+  skill_effect: string;
+  skill_icon: string;
+}
+
+export interface NexonGuildBasicResponse
+{
+  date: string | null;
+  world_name: string;
+  guild_name: string;
+  guild_level: number;
+  guild_fame: number;
+  guild_point: number;
+  guild_master_name: string;
+  guild_member_count: number;
+  guild_member: string[];
+  guild_noblesse_skill?: NexonGuildNoblesseSkill[];
+}
+
+export interface NexonCharacterBasicResponse
+{
+  date: string | null;
+  character_name: string;
+  world_name: string;
+  character_gender: string;
+  character_class: string;
+  character_class_level: string;
+  character_level: number;
+  character_exp: number;
+  character_exp_rate: string;
+  character_guild_name: string | null;
+  character_image: string;
 }
 
 export interface NexonNoticeListItem
@@ -103,11 +142,49 @@ export class NexonClient
           world_name: worldName
         }
       });
-      return response.data.ogid;
+      return response.data.oguild_id ?? response.data.ogid ?? null;
     }
     catch (error)
     {
       console.error(`[NexonClient] 길드 OGID 조회 실패 (${guildName} - ${worldName}):`, error);
+      return null;
+    }
+  }
+
+  public async getGuildBasic(oguildId: string, date?: string): Promise<NexonGuildBasicResponse | null>
+  {
+    try
+    {
+      const response = await this.client.get<NexonGuildBasicResponse>('guild/basic', {
+        params: {
+          oguild_id: oguildId,
+          ...(date ? { date } : {})
+        }
+      });
+      return response.data;
+    }
+    catch (error)
+    {
+      console.error(`[NexonClient] 길드 기본 정보 조회 실패 (OGID: ${oguildId}):`, error);
+      return null;
+    }
+  }
+
+  public async getCharacterBasic(ocid: string, date?: string): Promise<NexonCharacterBasicResponse | null>
+  {
+    try
+    {
+      const response = await this.client.get<NexonCharacterBasicResponse>('character/basic', {
+        params: {
+          ocid: ocid,
+          ...(date ? { date } : {})
+        }
+      });
+      return response.data;
+    }
+    catch (error)
+    {
+      console.error(`[NexonClient] 캐릭터 기본 정보 조회 실패 (OCID: ${ocid}):`, error);
       return null;
     }
   }

@@ -8,9 +8,9 @@ Nexon Open API를 활용하여 메이플스토리(특히 챌린저스 월드) �
 - **인증 헤더**: `x-nxopen-api-key: {process.env.NEXON_API_KEY}`
 - **주요 엔드포인트**:
   - 캐릭터 식별자 조회 (OCID): `/id?character_name={name}`
-  - 캐릭터 기본 정보: `/character/basic?ocid={ocid}&date={YYYY-MM-DD}` (date 생략 시 실시간/최근 데이터)
-  - 길드 식별자 조회 (OGID): `/guild/id?guild_name={name}&world_name=챌린저스`
-  - 길드 기본 정보: `/guild/basic?ogid={ogid}&date={YYYY-MM-DD}`
+  - 캐릭터 기본 정보: `/character/basic?ocid={ocid}&date={YYYY-MM-DD}` (date 생략 시 최신, `{ character_name, world_name, character_class, character_level, character_exp, ... }`)
+  - 길드 식별자 조회 (OGID): `/guild/id?guild_name={name}&world_name={world_name}`
+  - 길드 기본 정보: `/guild/basic?ogid={ogid}&date={YYYY-MM-DD}` (date 생략 시 최신, `{ guild_name, world_name, guild_master_name, guild_member_count, guild_member: string[], ... }`)
   - 메이플 공지사항 목록: `/notice` (파라미터 없음, `notice: [{ title, url, notice_id, date }]`)
   - 메이플 이벤트(썬데이메이플) 목록: `/notice-event`
   - 공지사항 상세 조회: `/notice/detail?notice_id={notice_id}` (`{ title, url, contents, date }`)

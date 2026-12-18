@@ -1,6 +1,7 @@
 import cron from 'node-cron';
 import { Client } from 'discord.js';
 import { noticeService } from '../services/notice/noticeService';
+import { guildService } from '../services/guildService';
 
 export class SchedulerManager
 {
@@ -26,6 +27,19 @@ export class SchedulerManager
     {
       console.error('[Scheduler] 봇 초기 구동 시 공지사항 확인 실패:', err);
     });
+
+    // 매 시간 정시(00분 KST): 등록된 길드들의 인원 변동(가입/탈퇴/닉변) 점검 및 디스코드 알림
+    cron.schedule(
+      '0 * * * *',
+      async () =>
+      {
+        console.log('[Scheduler] [매 시간 정시 KST] 길드원 변동 점검 스케줄 실행');
+        await guildService.checkAndBroadcastMemberChanges(client);
+      },
+      {
+        timezone: 'Asia/Seoul'
+      }
+    );
 
     // 매주 일요일 21:00 KST: 수로/플래그 마감 리마인더 (샘플)
     cron.schedule(
