@@ -76,6 +76,7 @@ export interface NexonEventListItem
 {
   title: string;
   url: string;
+  thumbnail_url?: string;
   notice_id: number;
   date: string;
   date_event_start?: string;
@@ -84,6 +85,7 @@ export interface NexonEventListItem
 
 export interface NexonEventListResponse
 {
+  event_notice?: NexonEventListItem[];
   notice_event?: NexonEventListItem[];
   notice?: NexonEventListItem[];
 }
@@ -259,7 +261,7 @@ export class NexonClient
     try
     {
       const response = await this.client.get<NexonEventListResponse>('notice-event');
-      return response.data.notice_event ?? response.data.notice ?? [];
+      return response.data.event_notice ?? response.data.notice_event ?? response.data.notice ?? [];
     }
     catch (error)
     {

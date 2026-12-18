@@ -102,6 +102,7 @@ export class SundayMapleService
       let targetTitle = '';
       let targetUrl = '';
       let targetDate = '';
+      let targetThumbnailUrl: string | null = null;
 
       const matchedEvent = eventList.find((event) =>
       {
@@ -115,6 +116,7 @@ export class SundayMapleService
         targetTitle = matchedEvent.title;
         targetUrl = matchedEvent.url;
         targetDate = matchedEvent.date;
+        targetThumbnailUrl = matchedEvent.thumbnail_url ?? null;
       }
       else
       {
@@ -154,9 +156,9 @@ export class SundayMapleService
         return;
       }
 
-      // 5. 이벤트 상세 내용 조회 및 이미지 URL 파싱
+      // 5. 이벤트 상세 내용 조회 및 이미지 URL 파싱 (본문 이미지 없으면 목록의 thumbnail_url 활용)
       const detail = await nexonClient.getEventDetail(targetNoticeId) ?? await nexonClient.getNoticeDetail(targetNoticeId);
-      const imageUrl = this.extractImageUrlFromContents(detail?.contents);
+      const imageUrl = this.extractImageUrlFromContents(detail?.contents) ?? targetThumbnailUrl;
 
       const embed = this.createSundayMapleEmbed(
         targetTitle,

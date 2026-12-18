@@ -51,11 +51,13 @@ Nexon Open API를 활용하여 메이플스토리(챌린저스1~4 및 일반 월
 
 ## 6. 썬데이 메이플 이벤트 조회 및 이미지 파싱 정책
 - **이벤트 목록 조회 (`/notice-event`)**:
-  - 응답 배열에서 `item.title.includes('썬데이 메이플')` 조건을 검사하여 대상 `notice_id` 추출.
+  - 응답 JSON의 최상위 배열 키는 **`event_notice`** (또는 호환용 `notice_event`, `notice`).
+  - 각 이벤트 객체는 `notice_id`, `title`, `url`, `thumbnail_url`, `date`, `date_event_start`, `date_event_end` 포함.
+  - 응답 배열에서 `item.title`에 "썬데이메이플" 또는 "선데이메이플" 포함 조건을 검사하여 대상 `notice_id` 추출.
 - **이벤트 상세 조회 (`/notice-event/detail?notice_id={id}`)**:
   - `url` (공식 홈페이지 링크) 및 `contents` (HTML 본문) 수신.
-- **HTML 이미지 파싱**:
-  - 썬데이 메이플 공지는 혜택 안내 배너 이미지가 핵심이므로, 정규식 `/<img[^>]+src=["'](https?:\/\/[^"']+)["']/i`를 통해 대표 이미지 URL을 정밀 추출.
+- **이미지 파싱**:
+  - 상세 `contents` HTML에서 정규식 `/<img[^>]+src=["'](https?:\/\/[^"']+)["']/i`로 대표 이미지 추출하며, 본문 이미지가 없을 경우 목록의 `thumbnail_url`을 안전하게 폴백 사용.
 - **디스코드 임베드 구성**:
   - `embed.setTitle(`🎁 [썬데이 메이플] ${title}`)`
   - `embed.setURL(url)`: 클릭 시 공식 공지 페이지로 이동
